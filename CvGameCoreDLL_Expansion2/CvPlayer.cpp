@@ -34200,6 +34200,13 @@ void CvPlayer::setTurnActiveForPbem(bool bActive)
 
 void CvPlayer::setTurnActive(bool bNewValue, bool bDoTurn) // R: bDoTurn default is true (CvPlayer.h)
 {
+	// debug sight audit (issue 11794)
+	if (isMajorCiv() && isAlive())
+	{
+		CvString strAuditContext = CvString::format("player %d turn %s", (int)GetID(), bNewValue ? "start" : "end");
+		SightAuditRun(strAuditContext.c_str());
+	}
+
 	//in single player mode create autosaves after the first player's (human) turn for easier reproduction of observed AI problems
 	//also they will have the correct year in the name! hooray
 	if(!GC.getGame().isNetworkMultiPlayer() && m_eID==GC.getGame().getFirstAlivePlayer() && !bNewValue)

@@ -3281,3 +3281,114 @@ void CvMap::IncreasePopupCount(int iPlotIndex)
 {
 	m_plotPopupCount[iPlotIndex] += 1;
 }
+
+//	--------------------------------------------------------------------------------
+// Debug sight audit (issue 11794)
+// Each plot keeps a visibility count per team. Every sight source must remove exactly
+// what it added, otherwise plots stay visible forever (or lose vision early).
+// SightAuditRun recomputes what the counts should be from all known sources, without
+// touching the real counts, and logs every plot whose difference changed since the last run.
+static bool s_bSightAuditActive = false;
+static std::vector<int> s_vSightExpected;
+static std::vector<int> s_vSightLastDiff;
+
+bool SightAuditActive()
+{
+	return s_bSightAuditActive;
+}
+
+void SightAuditAdd(int iPlotIndex, TeamTypes eTeam, int iChange)
+{
+	if (iPlotIndex < 0 || eTeam < 0 || eTeam >= MAX_TEAMS)
+		return;
+	size_t iIndex = static_cast<size_t>(iPlotIndex) * MAX_TEAMS + eTeam;
+	if (iIndex < s_vSightExpected.size())
+		s_vSightExpected[iIndex] += iChange;
+}
+
+void SightAuditNote(const char* szMessage)
+{
+	FILogFile* pLog = LOGFILEMGR.GetLog("SightAudit.log", FILogFile::kDontTimeStamp);
+	if (pLog)
+		pLog->Msg(CvString::format("T%d %s", GC.getGame().getGameTurn(), szMessage).c_str());
+}
+
+void SightAuditRun(const char* szContext)
+{
+	// skip map generation, loading and nested calls
+	if (s_bSightAuditActive || !GC.getGame().isFinalInitialized())
+		return;
+
+	CvMap& kMap = GC.getMap();
+	const int iNumPlots = kMap.numPlots();
+	const size_t iSize = static_cast<size_t>(iNumPlots) * MAX_TEAMS;
+	s_vSightExpected.assign(iSize, 0);
+	if (s_vSightLastDiff.size() != iSize)
+		s_vSightLastDiff.assign(iSize, 0);
+
+	// collect what every known source adds; CvPlot::changeVisibilityCount diverts into the audit buffer meanwhile
+	s_bSightAuditActive = true;
+	for (int iI = 0; iI < iNumPlots; iI++)
+	{
+		CvPlot* pPlot = kMap.plotByIndexUnchecked(iI);
+		pPlot->updateSight(true); // owned plots, minor ally, units, air recon
+
+		ImprovementTypes eImprovement = pPlot->getImprovementType();
+		PlayerTypes eBuilder = pPlot->GetPlayerThatBuiltImprovement();
+		if (eImprovement != NO_IMPROVEMENT && eBuilder != NO_PLAYER)
+		{
+			CvImprovementEntry* pkImprovement = GC.getImprovementInfo(eImprovement);
+			if (pkImprovement && pkImprovement->GetGrantsVision() > 0)
+				pPlot->changeAdjacentSight(GET_PLAYER(eBuilder).getTeam(), pkImprovement->GetGrantsVision(), true, NO_INVISIBLE, NO_DIRECTION, NULL);
+		}
+	}
+	s_bSightAuditActive = false;
+
+	FILogFile* pLog = LOGFILEMGR.GetLog("SightAudit.log", FILogFile::kDontTimeStamp);
+	if (!pLog)
+		return;
+
+	int iChanged = 0;
+	int iExcess = 0;
+	int iDeficit = 0;
+	const int iMaxLines = 300;
+	for (int iI = 0; iI < iNumPlots; iI++)
+	{
+		CvPlot* pPlot = kMap.plotByIndexUnchecked(iI);
+		for (int iT = 0; iT < MAX_TEAMS; iT++)
+		{
+			TeamTypes eTeam = static_cast<TeamTypes>(iT);
+			if (!GET_TEAM(eTeam).isAlive() || GET_TEAM(eTeam).isObserver())
+				continue;
+
+			size_t iIndex = static_cast<size_t>(iI) * MAX_TEAMS + iT;
+			int iActual = pPlot->getVisibilityCount(eTeam);
+			int iExpected = s_vSightExpected[iIndex];
+			int iDiff = iActual - iExpected;
+			if (iDiff > 0)
+				iExcess++;
+			else if (iDiff < 0)
+				iDeficit++;
+
+			if (iDiff != s_vSightLastDiff[iIndex])
+			{
+				iChanged++;
+				if (iChanged <= iMaxLines)
+				{
+					FeatureTypes eFeature = pPlot->getFeatureType();
+					pLog->Msg(CvString::format("T%d [%s] plot (%d,%d) team %d: count %d, expected %d, off by %d (was %d). water=%d feature=%s owner=%d units=%d",
+						GC.getGame().getGameTurn(), szContext, pPlot->getX(), pPlot->getY(), iT, iActual, iExpected, iDiff, s_vSightLastDiff[iIndex],
+						pPlot->isWater() ? 1 : 0, eFeature != NO_FEATURE ? GC.getFeatureInfo(eFeature)->GetType() : "none",
+						pPlot->getOwner(), pPlot->getNumUnits()).c_str());
+				}
+				s_vSightLastDiff[iIndex] = iDiff;
+			}
+		}
+	}
+
+	if (iChanged > 0)
+	{
+		pLog->Msg(CvString::format("T%d [%s] %d plot/team counts changed since last audit (%d too high, %d too low in total)",
+			GC.getGame().getGameTurn(), szContext, iChanged, iExcess, iDeficit).c_str());
+	}
+}

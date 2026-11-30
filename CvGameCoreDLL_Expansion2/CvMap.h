@@ -516,4 +516,10 @@ protected:
 	UnitKillCount killCount;
 };
 
+// Debug sight audit (issue 11794): recompute expected visibility counts and log mismatches to SightAudit.log
+bool SightAuditActive();
+void SightAuditAdd(int iPlotIndex, TeamTypes eTeam, int iChange);
+void SightAuditRun(const char* szContext);
+void SightAuditNote(const char* szMessage);
+
 #endif

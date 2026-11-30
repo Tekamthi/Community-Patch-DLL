@@ -20404,10 +20404,19 @@ void CvUnit::setXY(int iX, int iY, bool bGroup, bool bUpdate, bool bShow, bool b
 	CvPlot* pNewPlot = GC.getMap().plot(iX, iY);
 	if (pNewPlot)
 	{
+		bool bWasEmbarked = isEmbarked();
+		int iOldRange = visibilityRange();
 		if ( !pNewPlot->needsEmbarkation(this) && isEmbarked() && !isCargo() )
 			setEmbarked(false);
 		if ( pNewPlot->needsEmbarkation(this) && CanEverEmbark() && !isEmbarked() && !isCargo() )
 			setEmbarked(true);
+
+		// debug sight audit (issue 11794): embark state flipped before the old plot's sight is removed
+		if (bWasEmbarked != isEmbarked() && plot() != NULL)
+		{
+			SightAuditNote(CvString::format("SUSPECT setXY embark flip: unit %d (%s) of player %d moving (%d,%d) -> (%d,%d), embarked %d -> %d, sight range %d -> %d",
+				GetID(), getUnitInfo().GetType(), (int)getOwner(), getX(), getY(), iX, iY, bWasEmbarked ? 1 : 0, isEmbarked() ? 1 : 0, iOldRange, visibilityRange()).c_str());
+		}
 	}
 
 	if(pNewPlot != NULL && !bNoMove)
@@ -28329,6 +28338,12 @@ void CvUnit::setPromotionActive(PromotionTypes eIndex, bool bNewValue)
 	ChangeReligiousPressureModifier(thisPromotion.GetReligiousPressureModifier() * iChange);
 	ChangeCanHeavyChargeCount((thisPromotion.IsCanHeavyCharge()) ? iChange : 0);
 
+	// debug sight audit (issue 11794): embarked sight changes without removing and re-adding sight
+	if (thisPromotion.GetEmbarkExtraVisibility() != 0 && isEmbarked() && plot() != NULL)
+	{
+		SightAuditNote(CvString::format("SUSPECT embark sight promotion %s %s: unit %d (%s) of player %d at (%d,%d), sight range before %d",
+			thisPromotion.GetType(), bNewValue ? "added" : "removed", GetID(), getUnitInfo().GetType(), (int)getOwner(), getX(), getY(), visibilityRange()).c_str());
+	}
 	ChangeEmbarkExtraVisibility((thisPromotion.GetEmbarkExtraVisibility()) * iChange);
 	ChangeEmbarkDefensiveModifier((thisPromotion.GetEmbarkDefenseModifier()) * iChange);
 	ChangeCapitalDefenseModifier((thisPromotion.GetCapitalDefenseModifier()) * iChange);

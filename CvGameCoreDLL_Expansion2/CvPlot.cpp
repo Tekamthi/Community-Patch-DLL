@@ -7774,6 +7774,12 @@ void CvPlot::setFeatureType(FeatureTypes eNewValue)
 
 		if (MOD_EVENTS_TILE_IMPROVEMENTS)
 			GAMEEVENTINVOKE_HOOK(GAMEEVENT_TileFeatureChanged, getX(), getY(), getOwner(), eOldFeature, eNewValue);
+
+		// debug sight audit (issue 11794)
+		CvString strAuditContext = CvString::format("feature at (%d,%d) %s -> %s, sight refreshed=%d", getX(), getY(),
+			eOldFeature != NO_FEATURE ? GC.getFeatureInfo(eOldFeature)->GetType() : "none",
+			eNewValue != NO_FEATURE ? GC.getFeatureInfo(eNewValue)->GetType() : "none", bUpdateSight ? 1 : 0);
+		SightAuditRun(strAuditContext.c_str());
 	}
 }
 
@@ -11654,6 +11660,13 @@ PlotVisibilityChangeResult CvPlot::changeVisibilityCount(TeamTypes eTeam, int iC
 	PlotVisibilityChangeResult eResult = VISIBILTY_CHANGE_NONE;
 	if (iChange == 0)
 		return eResult;
+
+	// debug sight audit (issue 11794): only count, don't change anything
+	if (SightAuditActive())
+	{
+		SightAuditAdd(GetPlotIndex(), eTeam, iChange);
+		return eResult;
+	}
 
 	bool bOldVisibility = (m_aiVisibilityCount[eTeam] > 0);
 	bool bOldMaxVisibility = MOD_CORE_DELAYED_VISIBILITY ? (m_aiVisibilityCountThisTurnMax[eTeam] > 0) : bOldVisibility;
