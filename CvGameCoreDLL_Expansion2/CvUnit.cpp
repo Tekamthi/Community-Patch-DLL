@@ -20404,18 +20404,20 @@ void CvUnit::setXY(int iX, int iY, bool bGroup, bool bUpdate, bool bShow, bool b
 	CvPlot* pNewPlot = GC.getMap().plot(iX, iY);
 	if (pNewPlot)
 	{
-		bool bWasEmbarked = isEmbarked();
-		int iOldRange = visibilityRange();
-		if ( !pNewPlot->needsEmbarkation(this) && isEmbarked() && !isCargo() )
-			setEmbarked(false);
-		if ( pNewPlot->needsEmbarkation(this) && CanEverEmbark() && !isEmbarked() && !isCargo() )
-			setEmbarked(true);
-
-		// debug sight audit (issue 11794): embark state flipped before the old plot's sight is removed
-		if (bWasEmbarked != isEmbarked() && plot() != NULL)
+		bool bFlipEmbarked = (!pNewPlot->needsEmbarkation(this) && isEmbarked() && !isCargo()) ||
+			(pNewPlot->needsEmbarkation(this) && CanEverEmbark() && !isEmbarked() && !isCargo());
+		if (bFlipEmbarked)
 		{
-			SightAuditNote(CvString::format("SUSPECT setXY embark flip: unit %d (%s) of player %d moving (%d,%d) -> (%d,%d), embarked %d -> %d, sight range %d -> %d",
-				GetID(), getUnitInfo().GetType(), (int)getOwner(), getX(), getY(), iX, iY, bWasEmbarked ? 1 : 0, isEmbarked() ? 1 : 0, iOldRange, visibilityRange()).c_str());
+			// sight range depends on the embarked state; re-apply it at the old plot so it is removed below with the range it was added with
+			CvPlot* pCurrentPlot = plot();
+			const bool bRefreshSight = pCurrentPlot != NULL && canChangeVisibility();
+			if (bRefreshSight)
+				pCurrentPlot->changeAdjacentSight(getTeam(), visibilityRange(), false, getSeeInvisibleType(), getFacingDirection(true), this);
+			SightAuditNote(CvString::format("embark flip in setXY (sight refreshed): unit %d (%s) of player %d moving (%d,%d) -> (%d,%d), now embarked %d",
+				GetID(), getUnitInfo().GetType(), (int)getOwner(), getX(), getY(), iX, iY, isEmbarked() ? 0 : 1).c_str());
+			setEmbarked(!isEmbarked());
+			if (bRefreshSight)
+				pCurrentPlot->changeAdjacentSight(getTeam(), visibilityRange(), true, getSeeInvisibleType(), getFacingDirection(true), this);
 		}
 	}
 
@@ -28338,13 +28340,13 @@ void CvUnit::setPromotionActive(PromotionTypes eIndex, bool bNewValue)
 	ChangeReligiousPressureModifier(thisPromotion.GetReligiousPressureModifier() * iChange);
 	ChangeCanHeavyChargeCount((thisPromotion.IsCanHeavyCharge()) ? iChange : 0);
 
-	// debug sight audit (issue 11794): embarked sight changes without removing and re-adding sight
-	if (thisPromotion.GetEmbarkExtraVisibility() != 0 && isEmbarked() && plot() != NULL)
-	{
-		SightAuditNote(CvString::format("SUSPECT embark sight promotion %s %s: unit %d (%s) of player %d at (%d,%d), sight range before %d",
-			thisPromotion.GetType(), bNewValue ? "added" : "removed", GetID(), getUnitInfo().GetType(), (int)getOwner(), getX(), getY(), visibilityRange()).c_str());
-	}
+	// embarked sight range depends on this, so take the unit's sight off the map while it changes
+	const bool bRefreshEmbarkedSight = thisPromotion.GetEmbarkExtraVisibility() != 0 && isEmbarked() && plot() != NULL && canChangeVisibility();
+	if (bRefreshEmbarkedSight)
+		plot()->changeAdjacentSight(getTeam(), visibilityRange(), false, getSeeInvisibleType(), getFacingDirection(true), this);
 	ChangeEmbarkExtraVisibility((thisPromotion.GetEmbarkExtraVisibility()) * iChange);
+	if (bRefreshEmbarkedSight)
+		plot()->changeAdjacentSight(getTeam(), visibilityRange(), true, getSeeInvisibleType(), getFacingDirection(true), this);
 	ChangeEmbarkDefensiveModifier((thisPromotion.GetEmbarkDefenseModifier()) * iChange);
 	ChangeCapitalDefenseModifier((thisPromotion.GetCapitalDefenseModifier()) * iChange);
 	ChangeCapitalDefenseFalloff((thisPromotion.GetCapitalDefenseFalloff()) * iChange);
