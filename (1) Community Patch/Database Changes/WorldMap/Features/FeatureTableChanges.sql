@@ -1,6 +1,10 @@
 -- Turn damage taken on feature for unit that has a promotion with ExtraFeatureDamage = true
 ALTER TABLE Features ADD ExtraTurnDamage integer DEFAULT 0;
 
+-- Change to the sight range of units standing on this feature (non-trade units, minimum sight stays 1).
+-- Applied as soon as a unit enters the plot, so the unit never sees with its unchanged range from there.
+ALTER TABLE Features ADD SightChange integer DEFAULT 0;
+
 -- Tech that makes an impassable feature passable.
 ALTER TABLE Features ADD PassableTechFeature text REFERENCES Technologies (Type);
 
