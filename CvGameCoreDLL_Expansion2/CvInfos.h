@@ -1956,7 +1956,6 @@ public:
 	int getStartingLocationWeight() const;
 	int getMovementCost() const;
 	int getSeeThroughChange() const;
-	int getSightChange() const;
 	int getAppearanceProbability() const;
 	int getDisappearanceProbability() const;
 	int getGrowthProbability() const;
@@ -2023,7 +2022,6 @@ protected:
 	int m_iStartingLocationWeight;
 	int m_iMovementCost;
 	int m_iSeeThroughChange;
-	int m_iSightChange;
 	int m_iAppearanceProbability;
 	int m_iDisappearanceProbability;
 	int m_iGrowthProbability;

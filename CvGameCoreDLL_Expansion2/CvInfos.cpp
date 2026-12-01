@@ -6735,7 +6735,6 @@ CvFeatureInfo::CvFeatureInfo() :
 	m_iStartingLocationWeight(0),
 	m_iMovementCost(0),
 	m_iSeeThroughChange(0),
-	m_iSightChange(0),
 	m_iAppearanceProbability(0),
 	m_iDisappearanceProbability(0),
 	m_iGrowthProbability(0),
@@ -6810,11 +6809,6 @@ int CvFeatureInfo::getMovementCost() const
 int CvFeatureInfo::getSeeThroughChange() const
 {
 	return m_iSeeThroughChange;
-}
-//------------------------------------------------------------------------------
-int CvFeatureInfo::getSightChange() const
-{
-	return m_iSightChange;
 }
 //------------------------------------------------------------------------------
 int CvFeatureInfo::getAppearanceProbability() const
@@ -7088,7 +7082,6 @@ bool CvFeatureInfo::CacheResults(Database::Results& kResults, CvDatabaseUtility&
 	m_iStartingLocationWeight = kResults.GetInt("StartingLocationWeight");
 	m_iMovementCost = kResults.GetInt("Movement");
 	m_iSeeThroughChange = kResults.GetInt("SeeThrough");
-	m_iSightChange = kResults.GetInt("SightChange");
 	m_iDefenseModifier = kResults.GetInt("Defense");
 	m_iInfluenceCost = kResults.GetInt("InfluenceCost");
 	m_iTurnDamage = kResults.GetInt("TurnDamage");
