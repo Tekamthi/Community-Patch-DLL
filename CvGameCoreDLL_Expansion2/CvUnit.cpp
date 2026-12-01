@@ -14675,9 +14675,19 @@ int CvUnit::visibilityRange() const
 		}
 	}
 
+	// sight change from the feature the unit stands on (e.g. storms); read during the move, before sight is applied
+	int iFeatureSightChange = 0;
+	CvPlot* pSightPlot = plot();
+	if (pSightPlot && pSightPlot->getFeatureType() != NO_FEATURE)
+	{
+		CvFeatureInfo* pkFeatureInfo = GC.getFeatureInfo(pSightPlot->getFeatureType());
+		if (pkFeatureInfo)
+			iFeatureSightChange = pkFeatureInfo->getSightChange();
+	}
+
 	if (isEmbarked())
 	{
-		iVisionRange += max(1, /*1*/ GD_INT_GET(EMBARKED_VISIBILITY_RANGE) + m_iEmbarkExtraVisibility);
+		iVisionRange += max(1, /*1*/ GD_INT_GET(EMBARKED_VISIBILITY_RANGE) + m_iEmbarkExtraVisibility + iFeatureSightChange);
 	}
 	else if (isTrade())
 	{
@@ -14693,7 +14703,7 @@ int CvUnit::visibilityRange() const
 	}
 	else
 	{
-		iVisionRange += max(1, m_pUnitInfo->GetBaseSightRange() + m_iExtraVisibilityRange);
+		iVisionRange += max(1, m_pUnitInfo->GetBaseSightRange() + m_iExtraVisibilityRange + iFeatureSightChange);
 	}
 
 	return iVisionRange;

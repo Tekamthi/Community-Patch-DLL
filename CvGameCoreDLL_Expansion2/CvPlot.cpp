@@ -7641,7 +7641,8 @@ void CvPlot::setFeatureType(FeatureTypes eNewValue)
 
 		bUpdateSight = (eOldFeature == NO_FEATURE) ||
 		        (eNewValue == NO_FEATURE) ||
-		        (GC.getFeatureInfo(eOldFeature)->getSeeThroughChange() != GC.getFeatureInfo(eNewValue)->getSeeThroughChange());
+		        (GC.getFeatureInfo(eOldFeature)->getSeeThroughChange() != GC.getFeatureInfo(eNewValue)->getSeeThroughChange()) ||
+		        (GC.getFeatureInfo(eOldFeature)->getSightChange() != GC.getFeatureInfo(eNewValue)->getSightChange());
 
 		if(bUpdateSight)
 		{
