@@ -29383,6 +29383,18 @@ int CvUnit::CountStackingUnitsAtPlot(const CvPlot* pPlot) const
 					//we can embark under naval units, but not other land units!
 					if (getDomainType() == pLoopUnit->getDomainType())
 						iNumUnitsOfSameType++;
+					//hover units can share a water plot only with embarked land units
+					else if (getDomainType() == DOMAIN_HOVER)
+					{
+						if (!pLoopUnit->isEmbarked())
+							iNumUnitsOfSameType++;
+					}
+					else if (pLoopUnit->getDomainType() == DOMAIN_HOVER)
+					{
+						bool bEmbarkedHere = getDomainType() == DOMAIN_LAND && !IsHoveringUnit() && pPlot->needsEmbarkation(this);
+						if (!bEmbarkedHere)
+							iNumUnitsOfSameType++;
+					}
 				}
 				else
 					//outside of cities domain doesn't matter

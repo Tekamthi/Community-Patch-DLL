@@ -30596,6 +30596,15 @@ bool IsValidPlotForUnitType(CvPlot* pPlot, PlayerTypes ePlayer, CvUnitEntry* pkU
 			// check stacking (see also CountStackingUnitsAtPlot)
 			if (pLoopUnit->IsCombatUnit() && pLoopUnit->getDomainType() == pkUnitInfo->GetDomainType())
 				return false;
+
+			// hover units can't share a plot with other combat units outside of cities, except embarked land units
+			if (pLoopUnit->IsCombatUnit() && !pPlot->isCoastalCityOrPassableImprovement(ePlayer, true, true))
+			{
+				if (pkUnitInfo->GetDomainType() == DOMAIN_HOVER && !pLoopUnit->isEmbarked())
+					return false;
+				if (pLoopUnit->getDomainType() == DOMAIN_HOVER)
+					return false;
+			}
 		}
 
 		pUnitNode = pPlot->nextUnitNode(pUnitNode);
